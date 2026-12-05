@@ -1,5 +1,10 @@
 import { Collection, Db, MongoClient, ObjectId } from "mongodb";
-import { IncomeCategory, PaymentMethod } from "@/types";
+import {
+  DetectedTransactionSource,
+  DetectedTransactionStatus,
+  IncomeCategory,
+  PaymentMethod,
+} from "@/types";
 
 export interface UserDoc {
   _id: ObjectId;
@@ -9,6 +14,7 @@ export interface UserDoc {
   passwordHash: string;
   personalHouseholdId: ObjectId;
   activeHouseholdId: ObjectId;
+  webhookToken?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -111,6 +117,26 @@ export interface PasswordResetDoc {
   createdAt: Date;
 }
 
+export interface DetectedTransactionDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  householdId: ObjectId;
+  fingerprint: string;
+  amount: number;
+  date: Date;
+  merchantOrPayee: string;
+  paymentMethod: PaymentMethod;
+  sourceType: DetectedTransactionSource;
+  sourceLabel: string;
+  referenceId: string;
+  rawText: string;
+  suggestedCategoryName: string;
+  status: DetectedTransactionStatus;
+  linkedExpenseId?: ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 declare global {
   // eslint-disable-next-line no-var
   var __mongoClientPromise: Promise<MongoClient> | undefined;
@@ -161,6 +187,9 @@ async function ensureIndexes(db: Db): Promise<void> {
         db.collection("budgets").createIndex({ householdId: 1, monthKey: 1 }, { unique: true }),
         db.collection("passwordResets").createIndex({ email: 1, used: 1 }),
         db.collection("passwordResets").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+        db.collection("users").createIndex({ webhookToken: 1 }, { unique: true, sparse: true }),
+        db.collection("detectedTransactions").createIndex({ userId: 1, fingerprint: 1 }, { unique: true }),
+        db.collection("detectedTransactions").createIndex({ userId: 1, status: 1, date: -1 }),
       ]);
     })().catch((err) => {
       global.__mongoIndexesReady = undefined;
@@ -189,6 +218,7 @@ export async function getCollections() {
     incomes: db.collection<IncomeDoc>("incomes"),
     budgets: db.collection<BudgetDoc>("budgets"),
     passwordResets: db.collection<PasswordResetDoc>("passwordResets"),
+    detectedTransactions: db.collection<DetectedTransactionDoc>("detectedTransactions"),
   };
 }
 
@@ -207,4 +237,5 @@ export type Collections = {
   incomes: Collection<IncomeDoc>;
   budgets: Collection<BudgetDoc>;
   passwordResets: Collection<PasswordResetDoc>;
+  detectedTransactions: Collection<DetectedTransactionDoc>;
 };

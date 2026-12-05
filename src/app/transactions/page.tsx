@@ -310,7 +310,7 @@ export default function TransactionsPage() {
             onClick={() => setTypeFilter(tab.key)}
             className={`rounded-full px-5 py-2 text-sm font-semibold transition ${
               typeFilter === tab.key
-                ? "bg-[#0B5D3E] text-white shadow-xs"
+                ? "bg-[#0B5D3E] text-white shadow-sm"
                 : "bg-white text-slate-600 shadow-card hover:bg-slate-50 dark:bg-[#131C18] dark:text-slate-300"
             }`}
           >

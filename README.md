@@ -10,6 +10,7 @@ MyHisab is a mobile-first personal and shared household expense management appli
 - **Partner Access (Shared Household)**: Primary owner can invite a partner by registered email or phone number; partner can accept or reject invitations; both independently registered accounts share the exact same household financial records (with creator/editor attribution) without duplicating data or sharing passwords; owner can remove partner access anytime.
 - **Reports & Theme**: Export CSV and Excel (`.xlsx`) monthly or all-time reports; Light and Dark mode.
 - **Installable PWA & Android APK Ready**: Manifest, service worker, offline fallback, smart device-aware "Install App" option in Profile, and `capacitor.config.ts` ready for Android APK packaging.
+- **UPI & Bank Payment Detection (Suggested Expenses)**: Parses UPI/bank debit alerts into **Suggested Expenses** with pre-filled amount, date, and payment method; never auto-saves without confirmation; prevents duplicates via database-enforced fingerprints. Includes PWA Share Target + Clipboard/Scan on web, Apple Shortcuts Webhook support on iPhone, and a native Android `NotificationListenerService` bridge (`android-bridge/`) for Capacitor APK builds.
 
 ## Project Structure
 
@@ -87,3 +88,10 @@ npx cap sync android
 npx cap open android
 ```
 From Android Studio, choose **Build -> Build Bundle(s) / APK(s) -> Build APK(s)** to generate your `.apk` file.
+
+### Enabling Android Notification Detection in the APK
+
+1. Copy `android-bridge/TransactionNotificationService.java` and `android-bridge/TransactionListenerPlugin.java` into `android/app/src/main/java/com/myhisab/app/`.
+2. Register `TransactionNotificationService` inside `android/app/src/main/AndroidManifest.xml` with `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`.
+3. Register `TransactionListenerPlugin.class` in `MainActivity.java`.
+4. Grant **Notification Access** for MyHisab in Android Settings to automatically queue Google Pay, PhonePe, Paytm, BHIM, and Bank SMS notifications into Suggested Expenses.

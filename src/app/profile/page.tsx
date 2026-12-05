@@ -3,8 +3,10 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  BellRing,
   Check,
   ChevronRight,
+  Copy,
   Download,
   Edit3,
   FileSpreadsheet,
@@ -14,6 +16,7 @@ import {
   LogOut,
   Moon,
   Plus,
+  RefreshCw,
   Share2,
   ShieldCheck,
   Smartphone,
@@ -46,6 +49,7 @@ type ActiveSheet =
   | "categories"
   | "password"
   | "export"
+  | "detection"
   | "install";
 
 interface PartnerState {
@@ -116,6 +120,10 @@ function ProfileContent() {
     "all"
   );
 
+  // Payment Auto-Detect webhook token
+  const [webhookToken, setWebhookToken] = useState("");
+  const [tokenBusy, setTokenBusy] = useState(false);
+
   // Logout
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -158,8 +166,20 @@ function ProfileContent() {
     if (tab === "partner") setActiveSheet("partner");
     else if (tab === "categories") setActiveSheet("categories");
     else if (tab === "export") setActiveSheet("export");
+    else if (tab === "detection") setActiveSheet("detection");
     else if (tab === "install") setActiveSheet("install");
   }, [searchParams]);
+
+  useEffect(() => {
+    if (activeSheet === "detection" && !webhookToken) {
+      fetch("/api/detected-transactions/token", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.webhookToken) setWebhookToken(d.webhookToken);
+        })
+        .catch(() => {});
+    }
+  }, [activeSheet, webhookToken]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -490,6 +510,11 @@ function ProfileContent() {
           onClick={() => setActiveSheet("export")}
         />
         <MenuRow
+          icon={BellRing}
+          label="UPI & Bank Payment Detection"
+          onClick={() => setActiveSheet("detection")}
+        />
+        <MenuRow
           icon={Smartphone}
           label="Install App"
           badge={isInstalled ? "Installed" : undefined}
@@ -503,9 +528,9 @@ function ProfileContent() {
           <div className="flex items-center gap-3.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F2F6F4] text-[#0B5D3E] dark:bg-slate-800 dark:text-emerald-400">
               {theme === "dark" ? (
-                <Moon className="h-4.5 w-4.5" />
+                <Moon className="h-[18px] w-[18px]" />
               ) : (
-                <Sun className="h-4.5 w-4.5" />
+                <Sun className="h-[18px] w-[18px]" />
               )}
             </span>
             <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -518,7 +543,7 @@ function ProfileContent() {
             }`}
           >
             <span
-              className={`h-5 w-5 rounded-full bg-white shadow-xs transition ${
+              className={`h-5 w-5 rounded-full bg-white shadow-sm transition ${
                 theme === "dark" ? "translate-x-5" : "translate-x-0"
               }`}
             />
@@ -1067,6 +1092,182 @@ function ProfileContent() {
         </SheetWrapper>
       )}
 
+      {/* UPI & BANK PAYMENT DETECTION MODAL */}
+      {activeSheet === "detection" && (
+        <SheetWrapper
+          title="UPI & Bank Payment Detection"
+          onClose={() => setActiveSheet(null)}
+        >
+          <div className="space-y-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            <div className="rounded-2xl bg-[#EEF8F3] p-3.5 text-[#0B5D3E] dark:bg-emerald-950/40 dark:text-emerald-200">
+              <p className="font-bold">How Platform Detection Works</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                <li>
+                  <strong>Web / PWA Browsers:</strong> Browsers cannot read SMS
+                  or other apps&apos; notifications directly. Use{" "}
+                  <strong>Scan Alert</strong> on Home or Android&apos;s{" "}
+                  <strong>Share to MyHisab</strong> menu.
+                </li>
+                <li>
+                  <strong>iPhone (iOS):</strong> iOS blocks apps from reading
+                  SMS/notifications. Use{" "}
+                  <strong>Apple Shortcuts Automation</strong> (below) to send
+                  bank SMS or Transaction alerts automatically to your private
+                  webhook.
+                </li>
+                <li>
+                  <strong>Android (Capacitor APK):</strong> Supports background
+                  UPI &amp; bank notification detection via Android{" "}
+                  <strong>Notification Access</strong> (included in{" "}
+                  <code>android-bridge/</code>).
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2 rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800">
+              <p className="text-xs font-bold text-slate-900 dark:text-white">
+                Private Webhook Endpoint
+              </p>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}/api/detected-transactions/webhook`
+                      : "/api/detected-transactions/webhook"
+                  }
+                  className="flex-1 truncate rounded-xl bg-[#F8FAF9] px-3 py-2 font-mono text-[11px] text-slate-800 outline-none dark:bg-[#0D1511] dark:text-slate-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/api/detected-transactions/webhook`;
+                    navigator.clipboard?.writeText(url);
+                    showToast("Webhook URL copied");
+                  }}
+                  className="rounded-xl bg-slate-100 p-2 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  aria-label="Copy webhook URL"
+                >
+                  <Copy className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  Bearer Token
+                </p>
+                <button
+                  type="button"
+                  disabled={tokenBusy}
+                  onClick={async () => {
+                    setTokenBusy(true);
+                    try {
+                      const res = await fetch(
+                        "/api/detected-transactions/token",
+                        { method: "POST" }
+                      );
+                      const d = await res.json();
+                      if (res.ok && d.webhookToken) {
+                        setWebhookToken(d.webhookToken);
+                        showToast("New token generated");
+                      }
+                    } finally {
+                      setTokenBusy(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B5D3E] dark:text-emerald-400"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>Regenerate</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={webhookToken || "Loading token..."}
+                  className="flex-1 truncate rounded-xl bg-[#F8FAF9] px-3 py-2 font-mono text-[11px] text-slate-800 outline-none dark:bg-[#0D1511] dark:text-slate-200"
+                />
+                <button
+                  type="button"
+                  disabled={!webhookToken}
+                  onClick={() => {
+                    navigator.clipboard?.writeText(webhookToken);
+                    showToast("Token copied");
+                  }}
+                  className="rounded-xl bg-slate-100 p-2 text-slate-700 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200"
+                  aria-label="Copy token"
+                >
+                  <Copy className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-[#F6F9F7] p-3.5 dark:bg-[#0D1511]">
+              <p className="font-bold text-slate-900 dark:text-white">
+                iPhone Shortcuts Setup
+              </p>
+              <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+                <li>
+                  Open Apple <strong>Shortcuts</strong> -&gt;{" "}
+                  <strong>Automation</strong> -&gt; <strong>+</strong>.
+                </li>
+                <li>
+                  Choose <strong>Message</strong> (e.g. sender or contains
+                  &ldquo;debited&rdquo; / &ldquo;UPI&rdquo;) or{" "}
+                  <strong>Transaction</strong> -&gt;{" "}
+                  <strong>Run Immediately</strong>.
+                </li>
+                <li>
+                  Add action <strong>Get Contents of URL</strong> (Method:{" "}
+                  <code>POST</code>), Header{" "}
+                  <code>Authorization: Bearer &lt;token&gt;</code>, JSON body{" "}
+                  <code>{`{"text": "<Shortcut Input>", "sourceLabel": "iPhone Shortcut"}`}</code>
+                  .
+                </li>
+              </ol>
+            </div>
+
+            <button
+              type="button"
+              disabled={!webhookToken || tokenBusy}
+              onClick={async () => {
+                setTokenBusy(true);
+                try {
+                  const res = await fetch("/api/detected-transactions/webhook", {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${webhookToken}`,
+                    },
+                    body: JSON.stringify({
+                      text: `Paid Rs.299.00 to Swiggy via UPI Ref No ${Date.now().toString().slice(-10)}`,
+                      sourceType: "ios_shortcut",
+                      sourceLabel: "Test Payment Alert",
+                    }),
+                  });
+                  if (res.ok) {
+                    showToast(
+                      "Sample payment detected! Check Suggested Expenses on Home."
+                    );
+                    setActiveSheet(null);
+                    router.push("/dashboard");
+                  } else {
+                    showToast("Failed to create test suggestion", "error");
+                  }
+                } finally {
+                  setTokenBusy(false);
+                }
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#0B5D3E] py-3 text-xs font-semibold text-white disabled:opacity-60"
+            >
+              <span>Test Payment Detection</span>
+            </button>
+          </div>
+        </SheetWrapper>
+      )}
+
       {/* INSTALL APP (PWA) MODAL */}
       {activeSheet === "install" && (
         <SheetWrapper
@@ -1219,7 +1420,7 @@ function MenuRow({
     >
       <div className="flex items-center gap-3.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F2F6F4] text-[#0B5D3E] dark:bg-slate-800 dark:text-emerald-400">
-          <Icon className="h-4.5 w-4.5" />
+          <Icon className="h-[18px] w-[18px]" />
         </span>
         <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
           {label}
@@ -1248,7 +1449,7 @@ function SheetWrapper({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
     >

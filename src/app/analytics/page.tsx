@@ -2,7 +2,17 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Calendar, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  TrendingDown,
+  TrendingUp,
+  X,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { SpendingBarChart } from "@/components/SpendingBarChart";
@@ -10,10 +20,29 @@ import { useToast } from "@/components/ToastProvider";
 import { formatINR, formatMonthLabel, getMonthKey } from "@/lib/format";
 import { DashboardDataDTO } from "@/types";
 
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
 export default function AnalyticsPage() {
   const { showToast } = useToast();
   const [period, setPeriod] = useState<"week" | "month" | "year">("month");
   const [monthKey, setMonthKey] = useState<string>(getMonthKey());
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState<number>(() =>
+    Number(getMonthKey().slice(0, 4))
+  );
   const [data, setData] = useState<DashboardDataDTO | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -53,34 +82,47 @@ export default function AnalyticsPage() {
         ? data.analytics.year
         : data.analytics.month;
 
+  const openMonthPicker = () => {
+    setPickerYear(Number(monthKey.slice(0, 4)));
+    setPickerOpen(true);
+  };
+
+  const selectMonth = (monthIndex: number) => {
+    const m = String(monthIndex + 1).padStart(2, "0");
+    setMonthKey(`${pickerYear}-${m}`);
+    setPickerOpen(false);
+  };
+
   return (
     <AppShell>
       {/* Top Bar matching reference */}
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between gap-2">
         <Link
           href="/dashboard"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-700 shadow-card dark:bg-[#131C18] dark:text-slate-200"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-card transition active:scale-95 dark:bg-[#131C18] dark:text-slate-200"
           aria-label="Back to home"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <h1 className="text-lg font-bold text-slate-900 dark:text-white">
-          Spending Analytics
-        </h1>
-        <label className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-slate-700 shadow-card dark:bg-[#131C18] dark:text-slate-200">
+
+        <div className="min-w-0 text-center">
+          <h1 className="truncate text-[17px] font-bold text-slate-900 dark:text-white">
+            Spending Analytics
+          </h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={openMonthPicker}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-card transition active:scale-95 dark:bg-[#131C18] dark:text-slate-200"
+          aria-label="Select month"
+        >
           <Calendar className="h-5 w-5" />
-          <input
-            type="month"
-            value={monthKey}
-            onChange={(e) => e.target.value && setMonthKey(e.target.value)}
-            className="absolute inset-0 cursor-pointer opacity-0"
-            aria-label="Select month"
-          />
-        </label>
+        </button>
       </header>
 
       {/* Segmented Period Tabs */}
-      <div className="mt-5 grid grid-cols-3 gap-2 rounded-full bg-white p-1.5 shadow-card dark:bg-[#131C18]">
+      <div className="mt-5 grid grid-cols-3 gap-1.5 rounded-full bg-[#EBF1EE] p-1 dark:bg-[#131C18]">
         {(["week", "month", "year"] as const).map((tab) => (
           <button
             key={tab}
@@ -88,8 +130,8 @@ export default function AnalyticsPage() {
             onClick={() => setPeriod(tab)}
             className={`rounded-full py-2.5 text-sm font-semibold capitalize transition ${
               period === tab
-                ? "bg-[#0B5D3E] text-white shadow-xs"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+                ? "bg-[#0B5D3E] text-white shadow-sm"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             }`}
           >
             {tab}
@@ -104,9 +146,9 @@ export default function AnalyticsPage() {
       ) : (
         <>
           {/* Summary & Bar Chart Card */}
-          <section className="mt-5 rounded-[26px] bg-white p-5 shadow-card dark:bg-[#131C18]">
-            <div className="flex items-start justify-between">
-              <div>
+          <section className="mt-4 rounded-[24px] bg-white p-4 shadow-card dark:bg-[#131C18] sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   {period === "week"
                     ? "This Week Spending"
@@ -114,7 +156,7 @@ export default function AnalyticsPage() {
                       ? `${monthKey.slice(0, 4)} Yearly Spending`
                       : `Total Spending · ${formatMonthLabel(monthKey)}`}
                 </p>
-                <p className="mt-1 text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
+                <p className="mt-1 text-[28px] font-bold leading-tight tabular-nums text-slate-900 dark:text-white sm:text-3xl">
                   {formatINR(activeTotal)}
                 </p>
 
@@ -148,25 +190,25 @@ export default function AnalyticsPage() {
           <section className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="rounded-2xl bg-white p-3.5 shadow-card dark:bg-[#131C18]">
               <p className="text-[11px] font-medium text-slate-400">Today</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+              <p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-900 dark:text-white">
                 {formatINR(data.dailyExpenses)}
               </p>
             </div>
             <div className="rounded-2xl bg-white p-3.5 shadow-card dark:bg-[#131C18]">
               <p className="text-[11px] font-medium text-slate-400">This Week</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+              <p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-900 dark:text-white">
                 {formatINR(data.weeklyExpenses)}
               </p>
             </div>
             <div className="rounded-2xl bg-white p-3.5 shadow-card dark:bg-[#131C18]">
               <p className="text-[11px] font-medium text-slate-400">This Month</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+              <p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-900 dark:text-white">
                 {formatINR(data.monthlyExpenses)}
               </p>
             </div>
             <div className="rounded-2xl bg-white p-3.5 shadow-card dark:bg-[#131C18]">
               <p className="text-[11px] font-medium text-slate-400">This Year</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+              <p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-900 dark:text-white">
                 {formatINR(data.yearlyExpenses)}
               </p>
             </div>
@@ -196,16 +238,16 @@ export default function AnalyticsPage() {
                 {data.categoryBreakdown.map((cat) => (
                   <div
                     key={cat.categoryId}
-                    className="flex items-center gap-3.5 rounded-2xl bg-white p-3.5 shadow-card dark:bg-[#131C18]"
+                    className="flex items-center gap-3 rounded-2xl bg-white p-3.5 shadow-card dark:bg-[#131C18]"
                   >
                     <CategoryIcon icon={cat.icon} color={cat.color} />
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                           {cat.categoryName}
                         </p>
-                        <div className="ml-2 flex items-center gap-2.5">
+                        <div className="flex shrink-0 items-center gap-2">
                           <span className="text-xs font-medium text-slate-400">
                             {cat.percentage}%
                           </span>
@@ -230,6 +272,87 @@ export default function AnalyticsPage() {
             )}
           </section>
         </>
+      )}
+
+      {/* Reliable Touch-Friendly Month Picker Sheet */}
+      {pickerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-t-[28px] bg-white p-5 pb-7 shadow-xl dark:bg-[#131C18] sm:rounded-[28px]">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Select Month
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                aria-label="Close month picker"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between rounded-2xl bg-[#F6F9F7] px-3 py-2 dark:bg-[#0D1511]">
+              <button
+                type="button"
+                onClick={() => setPickerYear((y) => y - 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm dark:bg-[#131C18] dark:text-slate-200"
+                aria-label="Previous year"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="text-sm font-bold text-slate-900 dark:text-white">
+                {pickerYear}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPickerYear((y) => y + 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm dark:bg-[#131C18] dark:text-slate-200"
+                aria-label="Next year"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {MONTH_NAMES.map((name, idx) => {
+                const candidate = `${pickerYear}-${String(idx + 1).padStart(2, "0")}`;
+                const isSelected = candidate === monthKey;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => selectMonth(idx)}
+                    className={`rounded-2xl py-2.5 text-sm font-semibold transition ${
+                      isSelected
+                        ? "bg-[#0B5D3E] text-white shadow-sm"
+                        : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                    }`}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const current = getMonthKey();
+                setMonthKey(current);
+                setPickerYear(Number(current.slice(0, 4)));
+                setPickerOpen(false);
+              }}
+              className="mt-4 w-full rounded-full bg-[#EEF8F3] py-2.5 text-xs font-semibold text-[#0B5D3E] dark:bg-emerald-950/60 dark:text-emerald-300"
+            >
+              Jump to Current Month
+            </button>
+          </div>
+        </div>
       )}
     </AppShell>
   );

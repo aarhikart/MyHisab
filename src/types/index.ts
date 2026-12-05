@@ -164,3 +164,27 @@ export interface DashboardDataDTO {
     incomingInvitationsCount: number;
   };
 }
+
+export type DetectedTransactionSource =
+  | "android_notification"
+  | "ios_shortcut"
+  | "share_target"
+  | "manual_parse";
+
+export type DetectedTransactionStatus = "pending" | "added" | "dismissed";
+
+export interface DetectedTransactionDTO {
+  id: string;
+  amount: number;
+  date: string; // ISO string
+  merchantOrPayee: string;
+  paymentMethod: PaymentMethod;
+  sourceType: DetectedTransactionSource;
+  sourceLabel: string;
+  referenceId: string;
+  rawText: string;
+  suggestedCategoryName: string;
+  status: DetectedTransactionStatus;
+  createdAt: string;
+}
+

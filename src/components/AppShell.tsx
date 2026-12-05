@@ -67,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 pb-24 md:pb-8">
+      <div className="min-w-0 flex-1 overflow-x-hidden pb-24 md:pb-8">
         {!isOnline && (
           <div className="flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-xs font-semibold text-white">
             <WifiOff className="h-3.5 w-3.5" />

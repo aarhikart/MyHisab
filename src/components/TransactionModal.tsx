@@ -4,7 +4,12 @@ import React, { useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { PAYMENT_METHODS } from "@/lib/constants";
 import { formatDateInputValue } from "@/lib/format";
-import { CategoryDTO, IncomeCategory, PaymentMethod } from "@/types";
+import {
+  CategoryDTO,
+  DetectedTransactionDTO,
+  IncomeCategory,
+  PaymentMethod,
+} from "@/types";
 import { useToast } from "./ToastProvider";
 
 export interface EditableTransaction {
@@ -24,6 +29,7 @@ export function TransactionModal({
   mode,
   categories,
   initialTransaction,
+  prefillDetected,
   onClose,
   onSaved,
 }: {
@@ -31,6 +37,7 @@ export function TransactionModal({
   mode: "expense" | "income";
   categories: CategoryDTO[];
   initialTransaction?: EditableTransaction | null;
+  prefillDetected?: DetectedTransactionDTO | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -60,6 +67,27 @@ export function TransactionModal({
       );
       setPaymentMethod(initialTransaction.paymentMethod || "UPI");
       setIncomeType(initialTransaction.incomeType || "salary");
+    } else if (prefillDetected) {
+      setActiveType("expense");
+      setTitle(prefillDetected.merchantOrPayee);
+      setAmount(String(prefillDetected.amount));
+      setDate(formatDateInputValue(prefillDetected.date));
+      setDescription(
+        prefillDetected.referenceId
+          ? `Ref: ${prefillDetected.referenceId} · ${prefillDetected.sourceLabel}`
+          : prefillDetected.sourceLabel
+      );
+      const matchedCat =
+        categories.find(
+          (c) =>
+            c.name.toLowerCase() ===
+            prefillDetected.suggestedCategoryName.toLowerCase()
+        ) ||
+        categories.find((c) => c.name === "Other") ||
+        categories[0];
+      setCategoryId(matchedCat?.id || "");
+      setPaymentMethod(prefillDetected.paymentMethod || "UPI");
+      setIncomeType("salary");
     } else {
       setActiveType(mode);
       setTitle("");
@@ -70,7 +98,7 @@ export function TransactionModal({
       setPaymentMethod("UPI");
       setIncomeType("salary");
     }
-  }, [open, mode, initialTransaction, categories]);
+  }, [open, mode, initialTransaction, prefillDetected, categories]);
 
   if (!open) return null;
 
@@ -102,6 +130,16 @@ export function TransactionModal({
         if (!res.ok) {
           setError(data.error || "Could not save expense.");
           return;
+        }
+        if (prefillDetected && !isEdit) {
+          await fetch(`/api/detected-transactions/${prefillDetected.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              status: "added",
+              linkedExpenseId: data.expense?.id,
+            }),
+          }).catch(() => {});
         }
         showToast(isEdit ? "Expense updated" : "Expense added");
       } else {
@@ -138,7 +176,7 @@ export function TransactionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
     >
@@ -163,14 +201,21 @@ export function TransactionModal({
           </button>
         </div>
 
-        {!isEdit && (
+        {prefillDetected && !isEdit && (
+          <div className="mt-3 rounded-2xl bg-[#EEF8F3] px-3.5 py-2 text-xs font-medium text-[#0B5D3E] dark:bg-emerald-950/50 dark:text-emerald-300">
+            Detected ₹{prefillDetected.amount} ({prefillDetected.sourceLabel}).
+            Review and confirm to save.
+          </div>
+        )}
+
+        {!isEdit && !prefillDetected && (
           <div className="mt-4 grid grid-cols-2 gap-2 rounded-full bg-slate-100 p-1 dark:bg-slate-800">
             <button
               type="button"
               onClick={() => setActiveType("expense")}
               className={`rounded-full py-2 text-sm font-semibold transition ${
                 activeType === "expense"
-                  ? "bg-[#0B5D3E] text-white shadow-xs"
+                  ? "bg-[#0B5D3E] text-white shadow-sm"
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
@@ -181,7 +226,7 @@ export function TransactionModal({
               onClick={() => setActiveType("income")}
               className={`rounded-full py-2 text-sm font-semibold transition ${
                 activeType === "income"
-                  ? "bg-[#0B5D3E] text-white shadow-xs"
+                  ? "bg-[#0B5D3E] text-white shadow-sm"
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >

@@ -16,6 +16,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { SuggestedExpensesSection } from "@/components/SuggestedExpensesSection";
 import { useToast } from "@/components/ToastProvider";
 import { TransactionDetailModal } from "@/components/TransactionDetailModal";
 import {
@@ -23,7 +24,11 @@ import {
   TransactionModal,
 } from "@/components/TransactionModal";
 import { formatDateGroupLabel, formatINR, formatTime } from "@/lib/format";
-import { DashboardDataDTO, UnifiedTransaction } from "@/types";
+import {
+  DashboardDataDTO,
+  DetectedTransactionDTO,
+  UnifiedTransaction,
+} from "@/types";
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -50,16 +55,29 @@ export default function DashboardPage() {
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [txModalMode, setTxModalMode] = useState<"expense" | "income">("expense");
   const [editingTx, setEditingTx] = useState<EditableTransaction | null>(null);
+  const [prefillDetected, setPrefillDetected] =
+    useState<DetectedTransactionDTO | null>(null);
+  const [detectedItems, setDetectedItems] = useState<DetectedTransactionDTO[]>(
+    []
+  );
   const [selectedTx, setSelectedTx] = useState<UnifiedTransaction | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UnifiedTransaction | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     try {
-      const res = await fetch("/api/dashboard", { cache: "no-store" });
-      if (!res.ok) return;
-      const json: DashboardDataDTO = await res.json();
-      setData(json);
+      const [dashRes, detRes] = await Promise.all([
+        fetch("/api/dashboard", { cache: "no-store" }),
+        fetch("/api/detected-transactions", { cache: "no-store" }),
+      ]);
+      if (dashRes.ok) {
+        const json: DashboardDataDTO = await dashRes.json();
+        setData(json);
+      }
+      if (detRes.ok) {
+        const detJson = await detRes.json();
+        setDetectedItems(detJson.detectedTransactions || []);
+      }
     } catch {
       showToast("Unable to load dashboard", "error");
     } finally {
@@ -73,12 +91,21 @@ export default function DashboardPage() {
 
   const openAddModal = (mode: "expense" | "income") => {
     setEditingTx(null);
+    setPrefillDetected(null);
     setTxModalMode(mode);
+    setTxModalOpen(true);
+  };
+
+  const handleAddFromDetected = (item: DetectedTransactionDTO) => {
+    setEditingTx(null);
+    setPrefillDetected(item);
+    setTxModalMode("expense");
     setTxModalOpen(true);
   };
 
   const handleEditTx = (tx: UnifiedTransaction) => {
     setSelectedTx(null);
+    setPrefillDetected(null);
     setEditingTx({
       id: tx.id,
       type: tx.type,
@@ -200,7 +227,7 @@ export default function DashboardPage() {
           {data.partnerSummary.isShared && (
             <Link
               href="/profile?tab=partner"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm"
             >
               <Users className="h-3.5 w-3.5" />
               <span>Shared</span>
@@ -227,7 +254,7 @@ export default function DashboardPage() {
           onClick={() => openAddModal("expense")}
           className="flex flex-col items-center gap-2 rounded-2xl py-2 transition active:scale-95"
         >
-          <span className="flex h-13 w-13 items-center justify-center rounded-2xl bg-white text-[#0B5D3E] shadow-card dark:bg-[#131C18] dark:text-emerald-400">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#0B5D3E] shadow-card dark:bg-[#131C18] dark:text-emerald-400">
             <ArrowUpRight className="h-6 w-6" />
           </span>
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -240,7 +267,7 @@ export default function DashboardPage() {
           onClick={() => openAddModal("income")}
           className="flex flex-col items-center gap-2 rounded-2xl py-2 transition active:scale-95"
         >
-          <span className="flex h-13 w-13 items-center justify-center rounded-2xl bg-white text-[#0B5D3E] shadow-card dark:bg-[#131C18] dark:text-emerald-400">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#0B5D3E] shadow-card dark:bg-[#131C18] dark:text-emerald-400">
             <ArrowDownLeft className="h-6 w-6" />
           </span>
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -252,7 +279,7 @@ export default function DashboardPage() {
           href="/budget"
           className="flex flex-col items-center gap-2 rounded-2xl py-2 transition active:scale-95"
         >
-          <span className="flex h-13 w-13 items-center justify-center rounded-2xl bg-white text-[#0B5D3E] shadow-card dark:bg-[#131C18] dark:text-emerald-400">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#0B5D3E] shadow-card dark:bg-[#131C18] dark:text-emerald-400">
             <PieChart className="h-6 w-6" />
           </span>
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -264,7 +291,7 @@ export default function DashboardPage() {
           href="/profile?tab=partner"
           className="flex flex-col items-center gap-2 rounded-2xl py-2 transition active:scale-95"
         >
-          <span className="relative flex h-13 w-13 items-center justify-center rounded-2xl bg-white text-[#0B5D3E] shadow-card dark:bg-[#131C18] dark:text-emerald-400">
+          <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#0B5D3E] shadow-card dark:bg-[#131C18] dark:text-emerald-400">
             <Users className="h-6 w-6" />
             {data.partnerSummary.incomingInvitationsCount > 0 && (
               <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-amber-500" />
@@ -363,6 +390,13 @@ export default function DashboardPage() {
         </Link>
       )}
 
+      {/* Suggested Expenses from Detected UPI / Bank Alerts */}
+      <SuggestedExpensesSection
+        items={detectedItems}
+        onAddExpense={handleAddFromDetected}
+        onRefresh={loadDashboard}
+      />
+
       {/* Recent Transactions */}
       <section className="mt-6">
         <div className="mb-3 flex items-center justify-between">
@@ -435,7 +469,11 @@ export default function DashboardPage() {
         mode={txModalMode}
         categories={data.categories}
         initialTransaction={editingTx}
-        onClose={() => setTxModalOpen(false)}
+        prefillDetected={prefillDetected}
+        onClose={() => {
+          setTxModalOpen(false);
+          setPrefillDetected(null);
+        }}
         onSaved={loadDashboard}
       />
 

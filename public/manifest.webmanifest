@@ -9,6 +9,14 @@
   "background_color": "#F6F9F7",
   "theme_color": "#0B5D3E",
   "categories": ["finance", "productivity"],
+  "share_target": {
+    "action": "/dashboard",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text"
+    }
+  },
   "icons": [
     {
       "src": "/icons/icon-192.png",
